@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CULT MV Cutter</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">CULT <b>MV CUTTER</b></div>
+    <button id="btnRefresh" class="ghost" title="Aktive Sequenz neu einlesen">↻ Sequenz</button>
+  </header>
+  <div id="demo" class="demo" hidden>Demo-Modus – im Browser mit Fake-Daten. In Premiere arbeitet das Panel mit deiner Timeline.</div>
+
+  <section>
+    <h2><span class="n">1</span> Sequenz</h2>
+    <div class="seqname" id="seqName">–</div>
+    <label class="row">Song
+      <select id="selSong"></select>
+    </label>
+    <div class="label">Performance-Spuren <small>(gesynct, übereinander)</small></div>
+    <div id="perfTracks" class="chips"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span> Beat</h2>
+    <button id="btnAnalyze" class="primary">🎵 Beat analysieren</button>
+    <div id="beatInfo" class="beatinfo" hidden>
+      <div class="bpm"><b id="bpm">–</b> BPM</div>
+      <div class="grp">
+        <button id="btnHalf" class="ghost small" title="Tempo halbieren">½×</button>
+        <button id="btnDouble" class="ghost small" title="Tempo verdoppeln">2×</button>
+        <button id="btnMarkers" class="ghost small" title="Takt-Marker in die Sync-Sequenz setzen">⚑ Marker</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span> B-Roll</h2>
+    <label class="row">Bin
+      <select id="selBin"></select>
+    </label>
+    <label class="check"><input type="checkbox" id="chkSlow" checked> Slow-Mo: High-FPS-Clips auf Sequenz-FPS conformen</label>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span> Stil</h2>
+    <div class="label">Schnitt-Tempo</div>
+    <div class="seg" id="pace">
+      <button data-v="auto" class="on" title="Folgt der Song-Energie: Strophe ruhig, Hook schnell">Auto</button>
+      <button data-v="slow">Ruhig</button>
+      <button data-v="medium">Mittel</button>
+      <button data-v="fast">Schnell</button>
+    </div>
+    <label class="row">B-Roll-Anteil <output id="outShare">20 %</output></label>
+    <input type="range" id="rngShare" min="0" max="50" step="5" value="20">
+    <div class="label">B-Roll-Länge</div>
+    <div class="seg" id="bars">
+      <button data-v="1" class="on">1 Takt</button>
+      <button data-v="2">2 Takte</button>
+    </div>
+    <details>
+      <summary>Mehr</summary>
+      <label class="check"><input type="checkbox" id="chkAudio" checked> Kamera-Ton entfernen (nur Song bleibt)</label>
+      <label class="check"><input type="checkbox" id="chkMarkers" checked> Takt-Marker in den Schnitt setzen</label>
+      <label class="row">Kürzester Schnitt <output id="outMin">0.4 s</output></label>
+      <input type="range" id="rngMin" min="0.2" max="1.5" step="0.1" value="0.4">
+    </details>
+  </section>
+
+  <section class="preview">
+    <div class="phead">
+      <h2>Vorschau</h2>
+      <button id="btnDice" class="ghost small" title="Neue Variante">🎲 Neu würfeln</button>
+    </div>
+    <canvas id="cv" height="74"></canvas>
+    <div id="legend" class="legend"></div>
+    <div id="stats" class="stats"></div>
+  </section>
+
+  <button id="btnGenerate" class="go" disabled>⚡ Generieren</button>
+  <div id="log" class="log"></div>
+
+  <script src="js/beat.js"></script>
+  <script src="js/planner.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
