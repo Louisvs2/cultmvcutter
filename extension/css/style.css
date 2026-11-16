@@ -54,3 +54,7 @@ summary { color: var(--muted); cursor: pointer; }
 .log .ok { color: var(--ok); }
 .status { margin-top: 6px; font-size: 11px; color: var(--muted); }
 .status.err { color: var(--accent); }
+.post { margin-top: 10px; }
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 11px; }
+button.fill { margin-top: 8px; }
+.status.ok { color: var(--ok); }

@@ -86,11 +86,18 @@ function mvc_findItemByNodeId(item, id) {
 }
 
 /* ---------- 1. Sequenz einlesen ---------- */
-function mvc_getInfo() {
+function mvc_getInfo(seqId) {
     try {
-        var seq = app.project.activeSequence;
-        if (!seq) return mvc_json({ ok: false, error: 'Keine aktive Sequenz. Öffne deine Sync-Sequenz in der Timeline.' });
+        var seq = seqId ? mvc_findSeqById(seqId) : app.project.activeSequence;
+        if (!seq) return mvc_json({ ok: false, error: 'Keine aktive Sequenz. \u00d6ffne deine Sync-Sequenz in der Timeline.' });
         var info = { ok: true, seq: { name: seq.name, id: seq.sequenceID, fps: mvc_fps(seq), end: Number(seq.end) / MVC_TICKS }, video: [], audio: [], bins: [] };
+        // Generierter Schnitt? ("<Sync-Name> – MV Cut 03") → zugehörige Sync-Sequenz suchen
+        var mm = /^(.*) \u2013 MV Cut \d+$/.exec(seq.name);
+        if (mm) {
+            for (var q = 0; q < app.project.sequences.numSequences; q++) {
+                if (app.project.sequences[q].name === mm[1]) { info.syncId = app.project.sequences[q].sequenceID; break; }
+            }
+        }
         var i, j, tr, c;
         for (i = 0; i < seq.videoTracks.numTracks; i++) {
             tr = seq.videoTracks[i];
@@ -244,7 +251,7 @@ function mvc_apply(planStr) {
             }
         }
 
-        return mvc_json({ ok: true, name: seq.name, razors: razors, removed: removed, broll: placed, audioRemoved: audioRemoved, markers: markers, warnings: warn });
+        return mvc_json({ ok: true, id: seq.sequenceID, name: seq.name, razors: razors, removed: removed, broll: placed, audioRemoved: audioRemoved, markers: markers, warnings: warn });
     } catch (e) { return mvc_err(e); }
 }
 
@@ -260,5 +267,118 @@ function mvc_addMarkers(listStr) {
             try { m.setColorByIndex(L[i].color); } catch (e1) {}
         }
         return mvc_json({ ok: true, count: L.length });
+    } catch (e) { return mvc_err(e); }
+}
+
+/* ================= Nachbearbeiten: Auf eine Spur / Fill Gaps ================= */
+
+/** Song-Clips (Audio) der Sequenz merken, um sie nach einem Overwrite reparieren zu können. */
+function mvc_songSnap(seq, songTrack) {
+    var out = { track: songTrack, clips: [] };
+    if (songTrack == null || songTrack < 0 || songTrack >= seq.audioTracks.numTracks) return out;
+    var tr = seq.audioTracks[songTrack];
+    for (var j = 0; j < tr.clips.numItems; j++) {
+        var c = tr.clips[j];
+        if (!c.projectItem) continue;
+        out.clips.push({ nodeId: c.projectItem.nodeId, item: c.projectItem, start: c.start.seconds, end: c.end.seconds, inPoint: c.inPoint.seconds });
+    }
+    return out;
+}
+
+/**
+ * Ausschnitt [srcIn, srcIn+(b-a)] von `pi` auf Videospur vIdx bei a legen.
+ * Danach: mitgekommenen Clip-Ton entfernen und den Song reparieren, falls er überschrieben wurde.
+ */
+function mvc_place(seq, vIdx, pi, srcIn, a, b, song) {
+    var eps = 0.5 / mvc_fps(seq), k, j, c;
+    var oIn = pi.getInPoint(4).seconds, oOut = pi.getOutPoint(4).seconds;
+    pi.setInPoint(srcIn, 4);
+    pi.setOutPoint(srcIn + (b - a), 4);
+    seq.videoTracks[vIdx].overwriteClip(pi, a);
+    pi.setInPoint(oIn, 4);
+    pi.setOutPoint(oOut, 4);
+
+    var songHit = false;
+    for (k = 0; k < seq.audioTracks.numTracks; k++) {
+        var tr = seq.audioTracks[k];
+        for (j = tr.clips.numItems - 1; j >= 0; j--) {
+            c = tr.clips[j];
+            var cs = c.start.seconds, ce = c.end.seconds;
+            if (cs < a - eps || ce > b + eps) continue;              // nur genau das neu gelegte Stück
+            var nid = null;
+            try { nid = c.projectItem.nodeId; } catch (e1) {}
+            if (nid !== pi.nodeId) continue;
+            if (k === song.track) songHit = true;
+            else c.remove(false, false);
+        }
+    }
+    if (songHit) {
+        for (j = 0; j < song.clips.length; j++) {
+            var sc = song.clips[j];
+            var s0 = Math.max(a, sc.start), s1 = Math.min(b, sc.end);
+            if (s1 - s0 < eps) continue;
+            var si = sc.item, sIn = si.getInPoint(4).seconds, sOut = si.getOutPoint(4).seconds;
+            si.setInPoint(sc.inPoint + (s0 - sc.start), 4);
+            si.setOutPoint(sc.inPoint + (s1 - sc.start), 4);
+            seq.audioTracks[song.track].overwriteClip(si, s0);
+            si.setInPoint(sIn, 4);
+            si.setOutPoint(sOut, 4);
+        }
+    }
+}
+
+/** Alle Clips der angegebenen Spuren auf die unterste dieser Spuren legen. */
+function mvc_flatten(argStr) {
+    try {
+        var A = mvc_parse(argStr);
+        var seq = app.project.activeSequence;
+        if (!seq) return mvc_json({ ok: false, error: 'Keine aktive Sequenz.' });
+        var tracks = A.tracks.slice(0).sort(function (x, y) { return x - y; });
+        var target = tracks[0], song = mvc_songSnap(seq, A.songTrack), moved = 0, skipped = 0;
+        for (var t = 1; t < tracks.length; t++) {
+            var tr = seq.videoTracks[tracks[t]];
+            if (!tr) continue;
+            var list = [];
+            for (var j = 0; j < tr.clips.numItems; j++) list.push(tr.clips[j]);
+            for (j = 0; j < list.length; j++) {
+                var c = list[j], pi = c.projectItem;
+                if (!pi || pi.type !== ProjectItemType.CLIP) { skipped++; continue; }
+                var a = c.start.seconds, b = c.end.seconds, inP = c.inPoint.seconds;
+                c.remove(false, false);
+                mvc_place(seq, target, pi, inP, a, b, song);
+                moved++;
+            }
+        }
+        return mvc_json({ ok: true, moved: moved, skipped: skipped, target: target });
+    } catch (e) { return mvc_err(e); }
+}
+
+/** Lücken füllen: Segmente kommen fertig geplant aus dem Panel. */
+function mvc_fill(argStr) {
+    try {
+        var P = mvc_parse(argStr);
+        var seq = app.project.activeSequence;
+        if (!seq) return mvc_json({ ok: false, error: 'Keine aktive Sequenz.' });
+        var sync = P.syncSeqId ? mvc_findSeqById(P.syncSeqId) : null;
+        var song = mvc_songSnap(seq, P.songTrack), placed = 0, warn = [];
+        for (var i = 0; i < P.segments.length; i++) {
+            var g = P.segments[i], pi = null, srcIn = 0;
+            if (g.type === 'perf') {
+                if (!sync) { warn.push('Sync-Sequenz nicht gefunden.'); continue; }
+                var tr = sync.videoTracks[g.track];
+                for (var j = 0; tr && j < tr.clips.numItems; j++) {
+                    var c = tr.clips[j];
+                    if (c.start.seconds <= g.start + 0.001 && c.end.seconds >= g.end - 0.001) {
+                        pi = c.projectItem; srcIn = c.inPoint.seconds + (g.start - c.start.seconds); break;
+                    }
+                }
+            } else if (g.type === 'broll') {
+                pi = mvc_findItemByNodeId(app.project.rootItem, g.clipId); srcIn = g.srcIn;
+            }
+            if (!pi) continue;
+            mvc_place(seq, g.target, pi, srcIn, g.start, g.end, song);
+            placed++;
+        }
+        return mvc_json({ ok: true, placed: placed, warnings: warn });
     } catch (e) { return mvc_err(e); }
 }

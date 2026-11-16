@@ -25,6 +25,18 @@ Premiere-Pro-Panel für Musikvideos: **Beat analysieren → Generieren**. Das Pa
 - Kamera-Ton wird entfernt, nur der Song bleibt (abschaltbar unter *Mehr*).
 - Optional werden Takt-Marker gesetzt.
 
+## Nachbearbeiten: Clips raus, Lücken füllen
+
+1. Generierten Schnitt (`… – MV Cut 01`) in der Timeline öffnen. Das Panel merkt sich, zu welcher Sync-Sequenz er gehört.
+2. Optional **⇊ Alles auf eine Spur**: Alle Performance- und B-Roll-Clips landen auf der untersten Spur. So kannst du Stellen einfacher markieren und löschen. *Effekte auf einzelnen Clips gehen dabei verloren*, deshalb Grading besser per Einstellungsebene.
+3. Clips löschen, die dir nicht gefallen (einfach Entf, **ohne** Ripple, damit Lücken bleiben).
+4. Unter **Lücken füllen mit** wählen und **🩹 Fill Gaps** klicken:
+   - **Sync A-Roll**: lippensynchron aus der Sync-Sequenz, auf den Beat geschnitten, andere Kamera als davor
+   - **B-Roll**: Slow-Mo aus dem B-Roll-Bin, 1 oder 2 Takte (Einstellung „B-Roll-Länge“)
+   - **Mix**: beides gemischt
+
+Fill Gaps schneidet die Lücken mit denselben Regeln wie *Generieren* (Tempo, kürzester Schnitt). Mit 🎲 bekommst du eine andere Variante. Der Song wird dabei nie überschrieben.
+
 ## Installation
 
 Voraussetzung: Premiere Pro 2022 (22.0) oder neuer, macOS oder Windows.

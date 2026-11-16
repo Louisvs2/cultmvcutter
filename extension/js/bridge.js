@@ -35,6 +35,17 @@
 /* ---------- Demo-Modus (nur im Browser) ---------- */
 var MVDemo = {
   call: function (fn, args) {
+    if (fn === 'mvc_getInfo' && !args[0] && MVDemo.cut) return MVDemo.cut;
+    if (fn === 'mvc_flatten') {
+      var moved = 0;
+      MVDemo.cut.video.forEach(function (t) { if (t.index > 0 && t.clips.length) { moved += t.clips.length; MVDemo.cut.video[0].clips = MVDemo.cut.video[0].clips.concat(t.clips); t.clips = []; } });
+      return { ok: true, moved: moved, skipped: 0, target: 0 };
+    }
+    if (fn === 'mvc_fill') {
+      var segs = JSON.parse(args[0]).segments;
+      segs.forEach(function (g) { MVDemo.cut.video[g.target].clips.push({ name: 'fill', start: g.start, end: g.end }); });
+      return { ok: true, placed: segs.length, warnings: [] };
+    }
     if (fn === 'mvc_getInfo') {
       var cam = function (n) { return { name: 'Perf_Take' + n + '.mov', start: 0.6 * n, end: 182 - n }; };
       return { ok: true, seq: { name: 'SYNC – Song (Demo)', id: 'demo', fps: 25, end: 185 },
@@ -53,7 +64,16 @@ var MVDemo = {
     }
     if (fn === 'mvc_apply') {
       var p = JSON.parse(args[0]);
-      return { ok: true, name: p.newName, razors: 0, removed: 0, broll: p.segments.filter(function (s) { return s.type === 'broll'; }).length, audioRemoved: 0, markers: p.markers.length, warnings: ['Demo-Modus: in Premiere wird jetzt die Sequenz gebaut.'] };
+      // generierten Schnitt simulieren – jeder 7. Clip "gelöscht", damit es Lücken gibt
+      var base = MVDemo.call('mvc_getInfo', ['demo']);
+      base.seq = { name: p.newName, id: 'demo-cut', fps: 25, end: 185 };
+      base.video.forEach(function (t) { t.clips = []; });
+      p.segments.forEach(function (g, i) {
+        if (i % 7 === 3) return;
+        base.video[g.type === 'broll' ? 0 : g.track].clips.push({ name: g.type, start: g.start, end: g.end });
+      });
+      MVDemo.cut = base;
+      return { ok: true, id: 'demo-cut', name: p.newName, razors: 0, removed: 0, broll: p.segments.filter(function (s) { return s.type === 'broll'; }).length, audioRemoved: 0, markers: p.markers.length, warnings: ['Demo-Modus: in Premiere wird jetzt die Sequenz gebaut.'] };
     }
     if (fn === 'mvc_addMarkers') return { ok: true, count: JSON.parse(args[0]).length };
     return { ok: false, error: 'unbekannt' };

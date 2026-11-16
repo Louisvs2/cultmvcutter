@@ -81,6 +81,20 @@
   </section>
 
   <button id="btnGenerate" class="go" disabled>⚡ Generieren</button>
+
+  <section class="post">
+    <h2><span class="n">5</span> Nachbearbeiten</h2>
+    <p class="hint">Im generierten Schnitt: Clips löschen, die dir nicht gefallen, dann die Lücken neu füllen lassen.</p>
+    <button id="btnFlatten" class="primary" title="Alle Performance- und B-Roll-Clips auf die unterste Spur legen. Effekte auf einzelnen Clips gehen dabei verloren.">⇊ Alles auf eine Spur</button>
+    <div class="label">Lücken füllen mit</div>
+    <div class="seg" id="fillMode">
+      <button data-v="aroll" class="on" title="Lippensynchron aus deiner Sync-Sequenz">Sync A-Roll</button>
+      <button data-v="broll" title="Slow-Mo-B-Roll aus dem Bin">B-Roll</button>
+      <button data-v="mix" title="A-Roll und B-Roll gemischt">Mix</button>
+    </div>
+    <button id="btnFill" class="primary fill">🩹 Fill Gaps</button>
+    <div id="postStatus" class="status" hidden></div>
+  </section>
   <div id="log" class="log"></div>
 
   <script src="js/beat.js"></script>

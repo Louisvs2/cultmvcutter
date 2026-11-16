@@ -58,7 +58,8 @@
    *   songStart, songEnd, fps,
    *   tracks: [{index, name, intervals:[[s,e]]}],
    *   broll:  [{id, name, inPoint, outPoint}]  (Sekunden, nach Conform),
-   *   settings: {pace, brollShare (0..1), brollBars, seed, minShot}
+   *   settings: {pace, brollShare (0..1), brollBars, seed, minShot, edgeGuard}
+   *   prevTrack: Spur vor songStart (wird für den ersten Schnitt vermieden; für Fill Gaps)
    * @returns {{segments: Array, stats: object}}
    */
   function plan(p) {
@@ -138,6 +139,7 @@
     var share = Math.max(0, Math.min(0.8, S.brollShare == null ? 0.2 : S.brollShare));
     var bars = Math.max(1, S.brollBars || 1);
     var windows = [];
+    var guard = S.edgeGuard == null ? 2 * period : S.edgeGuard;
     if (broll.length && share > 0) {
       var total = songEnd - songStart, target = total * share, have = 0;
       var cand = [];
@@ -147,7 +149,7 @@
         var ws = snap(beats[i]);
         var we = end < beats.length ? snap(beats[end]) : songEnd;
         if (we > songEnd) we = songEnd;
-        if (ws < songStart + 2 * period || we - ws < minShot) continue;  // nicht direkt am Songanfang
+        if (ws < songStart + guard || we - ws < minShot) continue;  // nicht direkt am Songanfang
         var e = 0, n = 0;
         for (k = i; k < end && k < energy.length; k++) { e += energy[k]; n++; }
         e = n ? e / n : 0.5;
@@ -197,7 +199,8 @@
 
     // 4) Performance-Spuren zuweisen
     var tracks = p.tracks || [];
-    var lastUsed = {}, prevTrack = null, counter = 0;
+    var lastUsed = {}, prevTrack = p.prevTrack == null ? null : p.prevTrack, counter = 0;
+    if (prevTrack != null) lastUsed[prevTrack] = 0;
     segs.forEach(function (sg) {
       if (sg.type !== 'perf') { prevTrack = null; return; }
       counter++;
@@ -245,6 +248,7 @@
       // kein Clip lang genug → längsten nehmen und Segment kürzen geht nicht (Lücke) → zurück zu Performance
       sg.type = 'perf';
       sg.track = prevTrackFor(segs, sg, tracks);
+      if (sg.track == null) sg.type = 'gap';
     });
 
     var stats = { cuts: segs.length, broll: 0, brollSec: 0, perTrack: {} };

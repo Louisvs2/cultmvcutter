@@ -94,3 +94,16 @@ test('ohne B-Roll-Clips nur Performance', () => {
   const r = MVPlanner.plan(fixture({ broll: [] }));
   assert.ok(r.segments.every(s => s.type === 'perf'));
 });
+
+test('Fill-Gaps-Modus: prevTrack wird am Anfang vermieden, B-Roll ab Lückenanfang erlaubt', () => {
+  const base = fixture();
+  for (let seed = 1; seed < 20; seed++) {
+    const r = MVPlanner.plan(fixture({ songStart: 40, songEnd: 46, prevTrack: 1, broll: [],
+      settings: { pace: 'fast', brollShare: 0, seed, edgeGuard: 0 } }));
+    assert.notEqual(r.segments[0].track, 1);
+  }
+  const b = MVPlanner.plan(fixture({ songStart: 40, songEnd: 44, tracks: [], settings: { pace: 'medium', brollShare: 0, seed: 2, edgeGuard: 0 } }));
+  assert.ok(b.segments.length && b.segments.every(s => s.type === 'broll' && s.clipId));
+  assert.equal(b.segments[0].start, 40);
+  void base;
+});

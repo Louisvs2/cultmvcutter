@@ -10,7 +10,7 @@
     perf: {},            // Spur-Index → true
     beat: null,          // Analyse-Ergebnis (Zeiten in Song-Datei)
     seed: 1 + Math.floor(Math.random() * 9999),
-    pace: 'auto', bars: 1,
+    pace: 'auto', bars: 1, fill: 'aroll',
     plan: null
   };
 
@@ -29,10 +29,26 @@
   /* ---------- 1. Sequenz ---------- */
   function song() { return st.songs[$('selSong').value | 0]; }
 
+  function getInfo(id) {
+    return MVBridge.call('mvc_getInfo', [id || '']).catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
+  }
+
+  /** Ist die aktive Sequenz ein generierter Schnitt? → ID der Sync-Sequenz */
+  function syncIdFor(cur) {
+    var id = store('mvc.sync.' + cur.seq.id) || cur.syncId;
+    return id && id !== cur.seq.id ? id : null;
+  }
+
   function refresh() {
-    return MVBridge.call('mvc_getInfo').catch(function (e) { return { ok: false, error: String(e && e.message || e) }; }).then(function (r) {
+    return getInfo().then(function (cur) {
+      if (!cur.ok) return cur;
+      var sid = syncIdFor(cur);
+      // Im generierten Schnitt bleibt die Sync-Sequenz die Quelle (Spuren, Song, Beat)
+      return sid ? getInfo(sid).then(function (r) { return r.ok ? r : cur; }) : cur;
+    }).then(function (r) {
       if (!r.ok) { $('seqName').textContent = '⚠ ' + r.error; log(r.error, 'err'); return; }
       var changed = !st.info || st.info.seq.id !== r.seq.id;
+      var prevSong = $('selSong').value;
       st.info = r;
       $('seqName').textContent = r.seq.name + '  ·  ' + Math.round(r.seq.fps * 100) / 100 + ' fps';
 
@@ -48,6 +64,7 @@
       var guess = r.bins.filter(function (b) { return b === prevBin; })[0] || r.bins.filter(function (b) { return /b[\s_-]?roll/i.test(b); })[0];
       if (guess) $('selBin').value = guess;
 
+      if (!changed && prevSong) $('selSong').value = prevSong;
       if (changed) { st.beat = null; $('beatInfo').hidden = true; autoPerf(); }
       renderTracks();
       update();
@@ -235,6 +252,7 @@
       return MVBridge.call('mvc_apply', [JSON.stringify(payload)]);
     }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
+      if (r.id) store('mvc.sync.' + r.id, seq.id);
       log('✔ "' + r.name + '" erstellt: ' + st.plan.stats.cuts + ' Schnitte, ' + r.broll + ' B-Rolls' + (r.warnings && r.warnings.length ? '\n' + r.warnings.join('\n') : ''), 'ok');
     }).catch(function (e) {
       log('Fehler: ' + (e && e.message || e), 'err');
@@ -252,7 +270,116 @@
     });
   }
 
+  /* ---------- 5. Nachbearbeiten ---------- */
+
+  /** Aktive Sequenz holen und sicherstellen, dass es der generierte Schnitt ist (nicht die Sync-Sequenz). */
+  function activeCut() {
+    return getInfo().then(function (cur) {
+      if (!cur.ok) throw new Error(cur.error);
+      if (!st.info) throw new Error('Erst oben „↻ Sequenz“ klicken.');
+      if (cur.seq.id === st.info.seq.id) throw new Error('Das ist deine Sync-Sequenz. Öffne den generierten Schnitt („… – MV Cut 01“) in der Timeline.');
+      return cur;
+    });
+  }
+  function postStatus(msg, cls) {
+    var el = $('postStatus');
+    el.hidden = !msg; el.textContent = msg || ''; el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function contentTracks() { return Object.keys(st.perf).filter(function (k) { return st.perf[k]; }).map(Number); }
+
+  function flatten() {
+    var btn = $('btnFlatten');
+    busy(btn, true, '… lege um');
+    postStatus('');
+    activeCut().then(function (cur) {
+      var tr = contentTracks();
+      if (tr.length < 2) throw new Error('Mindestens zwei Performance-Spuren auswählen (Schritt 1).');
+      return MVBridge.call('mvc_flatten', [JSON.stringify({ tracks: tr, songTrack: song() ? song().track : -1 })]);
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      var m = '✔ ' + r.moved + ' Clips auf V' + (r.target + 1) + ' gelegt' + (r.skipped ? ' (' + r.skipped + ' übersprungen: Grafiken/Nests)' : '') + '. Jetzt Clips löschen, die nicht gefallen, dann „Fill Gaps“.';
+      postStatus(m, 'ok'); log(m, 'ok');
+    }).catch(function (e) {
+      var m = (e && e.message) || String(e); postStatus(m, 'err'); log(m, 'err');
+    }).then(function () { busy(btn, false); });
+  }
+
+  /** Lücken im Songbereich, in denen auf keiner Inhaltsspur ein Clip liegt. */
+  function findGaps(cur, a0, b0, tracks, fps) {
+    var iv = [];
+    cur.video.forEach(function (t) {
+      if (tracks.indexOf(t.index) < 0) return;
+      t.clips.forEach(function (c) { iv.push({ s: c.start, e: c.end, track: t.index }); });
+    });
+    iv.sort(function (x, y) { return x.s - y.s; });
+    var gaps = [], t = a0, lastTrack = null, eps = 0.5 / fps;
+    iv.forEach(function (c) {
+      if (c.e <= t + eps) { if (c.e >= t - eps) lastTrack = c.track; return; }
+      if (c.s > t + eps && t < b0) gaps.push({ start: t, end: Math.min(c.s, b0), prevTrack: lastTrack });
+      if (c.e > t) { t = c.e; lastTrack = c.track; }
+    });
+    if (b0 - t > eps) gaps.push({ start: t, end: b0, prevTrack: lastTrack });
+    return gaps;
+  }
+
+  function fillGaps() {
+    var btn = $('btnFill'), mode = st.fill, s = song(), cur;
+    postStatus('');
+    if (!st.beat) { postStatus('Erst Beat analysieren (Schritt 2).', 'err'); return; }
+    if (!s) { postStatus('Kein Song gefunden.', 'err'); return; }
+    var tracks = contentTracks();
+    if (!tracks.length && mode !== 'broll') { postStatus('Performance-Spuren auswählen (Schritt 1).', 'err'); return; }
+    busy(btn, true, '… fülle Lücken');
+    activeCut().then(function (c) {
+      cur = c;
+      var bin = $('selBin').value;
+      if (mode === 'aroll') return { ok: true, clips: [] };
+      if (!bin) throw new Error('Kein B-Roll-Bin gewählt (Schritt 3).');
+      return MVBridge.call('mvc_prepareBroll', [bin, $('chkSlow').checked, st.info.seq.fps, 1.5]);
+    }).then(function (br) {
+      if (!br.ok) throw new Error(br.error);
+      if (mode !== 'aroll' && !br.clips.length) throw new Error('Keine B-Roll-Clips im gewählten Bin.');
+      var fps = st.info.seq.fps;
+      // auch die B-Roll-Spur zählt als Inhalt (falls B-Roll außerhalb der Performance-Spuren liegt)
+      var gaps = findGaps(cur, s.clip.start, s.clip.end, tracks.length ? tracks : [0], fps);
+      if (!gaps.length) return { ok: true, placed: 0, gaps: 0 };
+      var flat = cur.video.filter(function (t) { return tracks.indexOf(t.index) >= 0 && t.clips.length; }).length <= 1;
+      var target = tracks.length ? Math.min.apply(null, tracks) : 0;
+      var sb = seqBeats(), segs = [];
+      gaps.forEach(function (g, gi) {
+        var r = MVPlanner.plan({
+          beats: sb.beats, energy: sb.energy, downbeatPhase: sb.downbeatPhase,
+          songStart: g.start, songEnd: g.end, fps: fps, prevTrack: g.prevTrack,
+          tracks: mode === 'broll' ? [] : perfTracks(),
+          broll: mode === 'aroll' ? [] : br.clips,
+          settings: {
+            pace: mode === 'broll' ? (st.bars === 2 ? 'slow' : 'medium') : st.pace,
+            brollShare: mode === 'mix' ? Math.max(0.3, $('rngShare').value / 100) : 0,
+            brollBars: st.bars, seed: st.seed + gi * 101, minShot: +$('rngMin').value, edgeGuard: 0
+          }
+        });
+        r.segments.forEach(function (x) {
+          if (x.type !== 'perf' && x.type !== 'broll') return;
+          segs.push({ start: x.start, end: x.end, type: x.type, track: x.track, clipId: x.clipId, srcIn: x.srcIn,
+            target: x.type === 'perf' && !flat ? x.track : target });
+        });
+      });
+      return MVBridge.call('mvc_fill', [JSON.stringify({ syncSeqId: st.info.seq.id, songTrack: s.track, segments: segs })]).then(function (r) {
+        r.gaps = gaps.length; return r;
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      var m = r.gaps ? '✔ ' + r.gaps + ' Lücken gefüllt (' + r.placed + ' Clips)' + (r.warnings && r.warnings.length ? '\n' + r.warnings.join('\n') : '') : 'Keine Lücken gefunden.';
+      postStatus(m, 'ok'); log(m, 'ok');
+    }).catch(function (e) {
+      var m = (e && e.message) || String(e); postStatus(m, 'err'); log(m, 'err');
+    }).then(function () { busy(btn, false); });
+  }
+
   /* ---------- Verdrahtung ---------- */
+  $('btnFlatten').onclick = flatten;
+  $('btnFill').onclick = fillGaps;
+  segButtons('fillMode', 'fill', String);
   $('demo').hidden = !MVBridge.isDemo;
   $('btnRefresh').onclick = refresh;
   $('btnAnalyze').onclick = analyze;
