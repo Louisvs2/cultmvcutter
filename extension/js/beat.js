@@ -9,9 +9,11 @@
  *   5. Energie pro Beat (0..1, perzentil-normalisiert) für Song-Abschnitte
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.MVBeat = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  // Immer ans Fenster hängen: Im Premiere-Panel (CEP mit Node) gibt es auch `module`!
+  var api = factory();
+  if (root) root.MVBeat = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function () {
   'use strict';
 
   // Fenster ~46 ms (1024 @ 22.05k, 2048 @ 44.1/48k). Flux reagiert, sobald ein Transient

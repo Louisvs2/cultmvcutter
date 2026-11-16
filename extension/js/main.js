@@ -30,8 +30,8 @@
   function song() { return st.songs[$('selSong').value | 0]; }
 
   function refresh() {
-    return MVBridge.call('mvc_getInfo').then(function (r) {
-      if (!r.ok) { log(r.error, 'err'); return; }
+    return MVBridge.call('mvc_getInfo').catch(function (e) { return { ok: false, error: String(e && e.message || e) }; }).then(function (r) {
+      if (!r.ok) { $('seqName').textContent = '⚠ ' + r.error; log(r.error, 'err'); return; }
       var changed = !st.info || st.info.seq.id !== r.seq.id;
       st.info = r;
       $('seqName').textContent = r.seq.name + '  ·  ' + Math.round(r.seq.fps * 100) / 100 + ' fps';
@@ -81,21 +81,42 @@
   }
 
   /* ---------- 2. Beat ---------- */
+  function beatStatus(msg, cls) {
+    var el = $('beatStatus');
+    el.hidden = !msg; el.textContent = msg || ''; el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
   function analyze() {
-    var s = song();
-    if (!s) { log('Kein Song gefunden – leg den Song auf eine Audiospur.', 'err'); return; }
     var btn = $('btnAnalyze');
+    var fail = function (msg) { beatStatus(msg, 'err'); log(msg, 'err'); busy(btn, false); };
+    beatStatus('');
+    if (!st.info) { fail('Keine Sequenz geladen. Öffne deine Sync-Sequenz in der Timeline und klick oben auf „↻ Sequenz“.'); return; }
+    var s = song();
+    if (!s) { fail('Kein Song gefunden. Leg den Song auf eine Audiospur der aktiven Sequenz und klick „↻ Sequenz“.'); return; }
+    if (!s.clip.path) { fail('Pfad der Song-Datei unbekannt (offline/verschachtelt?). Nimm den Song direkt als Datei in die Sequenz.'); return; }
     busy(btn, true, '… analysiere');
+    beatStatus('Lade ' + s.clip.name + ' …');
     var t0 = Date.now();
-    MVBridge.decodeAudio(s.clip.path).then(function (a) {
-      return new Promise(function (res) { setTimeout(function () { res(MVBeat.analyze(a.samples, a.sr)); }, 20); });
+    Promise.resolve().then(function () {
+      return MVBridge.decodeAudio(s.clip.path);
+    }).then(function (a) {
+      beatStatus('Analysiere Beat …');
+      return new Promise(function (res, rej) {
+        setTimeout(function () { try { res(MVBeat.analyze(a.samples, a.sr)); } catch (e) { rej(e); } }, 30);
+      });
     }).then(function (r) {
       st.beat = r;
       showBeat();
+      beatStatus('');
       log('Beat: ' + r.bpm + ' BPM, ' + r.beats.length + ' Schläge (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)', 'ok');
+      busy(btn, false);
+      update();
     }).catch(function (e) {
-      log('Analyse fehlgeschlagen: ' + (e && e.message || e) + '\nTipp: WAV/MP3/AAC funktionieren; bei Video-Dateien vorher den Ton als WAV exportieren.', 'err');
-    }).then(function () { busy(btn, false); update(); });
+      var m = (e && e.message) || String(e);
+      if (/decode|Unable|EncodingError/i.test(m)) m = 'Dateiformat nicht lesbar (' + s.clip.name + '). Exportiere den Song als WAV oder MP3 und nimm den in die Sequenz.';
+      else if (/ENOENT/.test(m)) m = 'Datei nicht gefunden: ' + s.clip.path;
+      fail('Analyse fehlgeschlagen: ' + m);
+    });
   }
   function showBeat() { $('beatInfo').hidden = false; $('bpm').textContent = st.beat.bpm; }
   function regrid(f) { if (!st.beat) return; st.beat = MVBeat.regrid(st.beat, f); showBeat(); update(); }

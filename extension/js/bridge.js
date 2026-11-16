@@ -22,7 +22,7 @@
     if (!cep) return Promise.resolve(MVDemo.song());
     var fs = nodeRequire('fs');
     var buf = fs.readFileSync(path);
-    var ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    var ab = new Uint8Array(buf).buffer;              // als Browser-ArrayBuffer kopieren
     var ctx = new OfflineAudioContext(1, 1, 22050);   // 22.05 kHz reicht für Beats und halbiert die Rechenzeit
     return ctx.decodeAudioData(ab).then(function (audio) {
       return { samples: MVBeat.monoFromAudioBuffer(audio), sr: audio.sampleRate };

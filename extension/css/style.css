@@ -52,3 +52,5 @@ summary { color: var(--muted); cursor: pointer; }
 .log { margin-top: 8px; font-size: 11px; color: var(--muted); white-space: pre-wrap; }
 .log .err { color: var(--accent); }
 .log .ok { color: var(--ok); }
+.status { margin-top: 6px; font-size: 11px; color: var(--muted); }
+.status.err { color: var(--accent); }
