@@ -19,6 +19,7 @@ Premiere-Pro-Panel für Musikvideos: **Beat analysieren → Generieren**. Das Pa
 **Was beim Generieren passiert:**
 - Schnitte liegen immer auf Beats. Bei Abschnittswechseln (Strophe → Hook) wird auf der Eins geschnitten.
 - In ruhigen Parts wird alle 1–2 Takte geschnitten, in der Hook alle 2 Beats (oder jeden Beat).
+- **Groove-Variation:** Die Analyse erkennt Kick und Snare/Clap, auch auf dem „und“. Je nach Regler wandern Schnitte vom Raster auf diese Treffer, bevorzugt abwechselnd Kick ↔ Snare. So wird nicht immer auf der Eins geschnitten. Abschnittswechsel bleiben auf der Eins.
 - Die Spur wechselt bei jedem Schnitt, ohne dieselbe Kamera zweimal hintereinander.
 - B-Roll kommt taktweise, bevorzugt in mittleren/ruhigen Passagen, nie zwei direkt hintereinander, und immer eine andere Stelle des Clips.
 - **Slow-Mo:** High-FPS-Clips (≥ 1,5 × Sequenz-FPS, z. B. 50/60 fps in 25er-Sequenz) werden auf Sequenz-FPS *conformed*, also echte Zeitlupe ohne Ruckeln. Das wirkt wie „Footage interpretieren“ im ganzen Projekt.

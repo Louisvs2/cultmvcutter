@@ -59,9 +59,11 @@
     var nb = FRAME / 2;
     var maxBin = Math.min(nb, Math.round(10000 / (sr / FRAME)));
     var bassBin = Math.max(2, Math.round(160 / (sr / FRAME)));
+    var midLo = Math.round(1500 / (sr / FRAME)), midHi = Math.round(6000 / (sr / FRAME));   // Snare/Clap-Band
     var prev = new Float32Array(nb), cur = new Float32Array(nb);
+    var prevLin = new Float32Array(nb), curLin = new Float32Array(nb);   // linear: für Kick/Snare-Klassifikation
     var re = new Float64Array(FRAME), im = new Float64Array(FRAME);
-    var flux = new Float32Array(nFrames), bass = new Float32Array(nFrames), rms = new Float32Array(nFrames);
+    var flux = new Float32Array(nFrames), bass = new Float32Array(nFrames), mid = new Float32Array(nFrames), kickB = new Float32Array(nFrames), rms = new Float32Array(nFrames);
 
     for (var f = 0; f < nFrames; f++) {
       var center = f * hop, start = center - FRAME / 2, e = 0;
@@ -72,18 +74,22 @@
       }
       rms[f] = Math.sqrt(e / FRAME);
       fft(re, im);
-      var sf = 0, sb = 0;
+      var sf = 0, sb = 0, kb = 0, km = 0;
       for (var b = 1; b < maxBin; b++) {
-        var m = Math.log(1 + 1000 * Math.sqrt(re[b] * re[b] + im[b] * im[b]));
-        cur[b] = m;
+        var lin = Math.sqrt(re[b] * re[b] + im[b] * im[b]);
+        var m = Math.log(1 + 1000 * lin);
+        cur[b] = m; curLin[b] = lin;
+        var dl = lin - prevLin[b];
+        if (dl > 0) { if (b <= bassBin) kb += dl; else if (b >= midLo && b <= midHi) km += dl; }
         var d = m - prev[b];
         if (d > 0) { sf += d; if (b <= bassBin) sb += d; }
       }
-      flux[f] = sf; bass[f] = sb;
+      flux[f] = sf; bass[f] = sb; kickB[f] = kb; mid[f] = km;
       var t = prev; prev = cur; cur = t;
+      t = prevLin; prevLin = curLin; curLin = t;
     }
-    flux[0] = 0; bass[0] = 0;
-    return { fps: sr / hop, latency: LATENCY * FRAME / sr, flux: normalize(flux), bass: normalize(bass), rms: rms };
+    flux[0] = 0; bass[0] = 0; mid[0] = 0; kickB[0] = 0;
+    return { fps: sr / hop, latency: LATENCY * FRAME / sr, flux: normalize(flux), bass: normalize(bass), rawBass: kickB, rawMid: mid, rms: rms };
   }
 
   /** Lokalen Mittelwert abziehen, halbwellen-gleichrichten, auf Std 1 normieren. */
@@ -197,6 +203,35 @@
     return out;
   }
 
+  function pct(arr, q) {
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] || 1e-6 : 1;
+  }
+
+  /**
+   * Kick- und Snare/Clap-Treffer auf Beats und Achteln ("und") – mögliche Schnittpunkte.
+   * @returns [{t, type:'kick'|'snare', strength 0..~1.5, off: bool (Achtel zwischen den Beats)}]
+   */
+  function detectHits(beatFrames, env, offsetSec) {
+    var pos = [], i;
+    for (i = 0; i < beatFrames.length; i++) {
+      pos.push({ f: beatFrames[i], off: false });
+      if (i + 1 < beatFrames.length) pos.push({ f: Math.round((beatFrames[i] + beatFrames[i + 1]) / 2), off: true });
+    }
+    var kv = [], sv = [];
+    // rohe (nicht lokal normierte) Bandflüsse: sonst wirkt jedes leise Ereignis wie ein Treffer
+    pos.forEach(function (p) { p.k = sampleEnv(env.rawBass, p.f); p.s = sampleEnv(env.rawMid, p.f); kv.push(p.k); sv.push(p.s); });
+    var kRef = pct(kv, 0.9), sRef = pct(sv, 0.9), hits = [];
+    pos.forEach(function (p) {
+      var kn = p.k / kRef, sn = p.s / sRef;
+      var kick = kn > 0.45 && kn >= 0.7 * sn;
+      var strength = kick ? kn : sn;
+      if (strength < 0.4) return;
+      hits.push({ t: p.f / env.fps + env.latency + offsetSec, type: kick ? 'kick' : 'snare', strength: Math.round(strength * 100) / 100, off: p.off });
+    });
+    return hits;
+  }
+
   function finish(env, beatFrames, offsetSec) {
     var phase = downbeatPhase(beatFrames, env);
     var beats = beatFrames.map(function (f) { return f / env.fps + env.latency + offsetSec; });
@@ -209,6 +244,7 @@
       beats: beats,
       downbeatPhase: phase,
       energy: beatEnergy(beatFrames, env),
+      hits: detectHits(beatFrames, env, offsetSec),
       _env: env, _frames: beatFrames, _offset: offsetSec
     };
   }

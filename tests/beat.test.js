@@ -63,3 +63,18 @@ test('regrid halbiert und verdoppelt', () => {
   assert.ok(Math.abs(half.bpm - 60) < 2, 'half ' + half.bpm);
   assert.ok(Math.abs(dbl.bpm - 240) < 4, 'double ' + dbl.bpm);
 });
+
+test('erkennt Kick auf 1+3 und Snare auf 2+4', () => {
+  const sr = 22050, bpm = 100, offset = 0.4, per = 60 / bpm;
+  const res = MVBeat.analyze(synthSong(bpm, 30, sr, offset), sr);
+  const onBeat = res.hits.filter(h => !h.off && h.t > 1 && h.t < 29);
+  assert.ok(onBeat.length > 30, 'zu wenige Treffer: ' + onBeat.length);
+  let right = 0;
+  onBeat.forEach(h => {
+    const k = Math.round((h.t - offset) / per) % 4;
+    if ((k % 2 === 0 ? 'kick' : 'snare') === h.type) right++;
+  });
+  assert.ok(right / onBeat.length > 0.9, `nur ${right}/${onBeat.length} richtig klassifiziert`);
+  const kicks = onBeat.filter(h => h.type === 'kick').length, snares = onBeat.length - kicks;
+  assert.ok(kicks > 10 && snares > 10, `kick ${kicks} snare ${snares}`);
+});

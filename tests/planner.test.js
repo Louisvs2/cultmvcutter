@@ -107,3 +107,32 @@ test('Fill-Gaps-Modus: prevTrack wird am Anfang vermieden, B-Roll ab Lückenanfa
   assert.equal(b.segments[0].start, 40);
   void base;
 });
+
+function withHits(over = {}) {
+  const f = fixture(over);
+  const per = 0.5;
+  f.hits = [];
+  f.beats.forEach((t, i) => {
+    f.hits.push({ t, type: i % 2 === 0 ? 'kick' : 'snare', strength: 1, off: false });
+    if (i % 4 === 2) f.hits.push({ t: t + per / 2, type: 'kick', strength: 0.8, off: true });   // synkopierte Kick
+  });
+  return f;
+}
+
+test('Groove-Variation: Schnitte auf Kick und Snare gemischt, immer auf einem Treffer', () => {
+  const p = withHits({ settings: { pace: 'medium', brollShare: 0, seed: 5, variation: 0.6 } });
+  const r = MVPlanner.plan(p);
+  assert.ok(r.stats.kick > 5 && r.stats.snare > 5, `kick ${r.stats.kick} snare ${r.stats.snare}`);
+  r.segments.slice(1).forEach(s => {
+    const d = Math.min(...p.hits.map(h => Math.abs(h.t - s.start)));
+    assert.ok(d <= 0.5 / 25 + 1e-9, 'Schnitt nicht auf Treffer: ' + s.start);
+    assert.ok(s.end - s.start >= 0.4 - 1e-9);
+  });
+});
+
+test('Groove-Variation 0 = reines Raster (nur Eins bei Takt-Tempo)', () => {
+  const p = withHits({ settings: { pace: 'medium', brollShare: 0, seed: 5, variation: 0 } });
+  const r = MVPlanner.plan(p);
+  assert.equal(r.stats.snare, 0);
+  assert.ok(r.stats.kick > 10);
+});

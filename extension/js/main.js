@@ -148,6 +148,9 @@
       out.beats.push(t); out.energy.push(b.energy[i]);
     }
     out.downbeatPhase = (((b.downbeatPhase - (phaseShift || 0)) % 4) + 4) % 4;
+    out.hits = (b.hits || []).map(function (h) {
+      return { t: c.start + (h.t - c.inPoint), type: h.type, strength: h.strength, off: h.off };
+    }).filter(function (h) { return h.t > c.start && h.t < c.end; });
     return out;
   }
 
@@ -169,16 +172,17 @@
   function makePlan(broll) {
     var s = song(), sb = seqBeats();
     return MVPlanner.plan({
-      beats: sb.beats, energy: sb.energy, downbeatPhase: sb.downbeatPhase,
+      beats: sb.beats, energy: sb.energy, downbeatPhase: sb.downbeatPhase, hits: sb.hits,
       songStart: s.clip.start, songEnd: s.clip.end, fps: st.info.seq.fps,
       tracks: perfTracks(), broll: broll,
-      settings: { pace: st.pace, brollShare: $('rngShare').value / 100, brollBars: st.bars, seed: st.seed, minShot: +$('rngMin').value }
+      settings: { pace: st.pace, brollShare: $('rngShare').value / 100, brollBars: st.bars, seed: st.seed, minShot: +$('rngMin').value, variation: $('rngGroove').value / 100 }
     });
   }
 
   function update() {
     $('outShare').textContent = $('rngShare').value + ' %';
     $('outMin').textContent = (+$('rngMin').value).toFixed(1) + ' s';
+    $('outGroove').textContent = $('rngGroove').value + ' %';
     var ready = st.info && st.beat && song() && perfTracks().length;
     $('btnGenerate').disabled = !ready;
     if (!ready) { st.plan = null; draw(); return; }
@@ -218,11 +222,13 @@
       } else if (s.type === 'perf') {
         g.fillStyle = COLORS[s.track % COLORS.length]; g.fillRect(x, 40, ww, 30);
       }
+      if (s.hit === 'snare') { g.fillStyle = '#fff'; g.fillRect(x, 36, 1, 4); }
     });
     var used = Object.keys(p.stats.perTrack);
     $('legend').innerHTML = used.map(function (t) { return '<span><i style="background:' + COLORS[t % COLORS.length] + '"></i>V' + (+t + 1) + ' ×' + p.stats.perTrack[t] + '</span>'; }).join('') +
       (p.stats.broll ? '<span><i style="background:#f2f2f2"></i>B-Roll ×' + p.stats.broll + '</span>' : '');
-    $('stats').textContent = p.stats.cuts + ' Schnitte · Ø ' + p.stats.avgShot.toFixed(2) + ' s · B-Roll ' + Math.round(p.stats.brollSec / span * 100) + ' %';
+    $('stats').textContent = p.stats.cuts + ' Schnitte · Ø ' + p.stats.avgShot.toFixed(2) + ' s · B-Roll ' + Math.round(p.stats.brollSec / span * 100) + ' %' +
+      (p.stats.kick + p.stats.snare ? ' · Kick ' + p.stats.kick + ' / Snare ' + p.stats.snare : '');
   }
 
   /* ---------- Generieren ---------- */
@@ -348,14 +354,14 @@
       var sb = seqBeats(), segs = [];
       gaps.forEach(function (g, gi) {
         var r = MVPlanner.plan({
-          beats: sb.beats, energy: sb.energy, downbeatPhase: sb.downbeatPhase,
+          beats: sb.beats, energy: sb.energy, downbeatPhase: sb.downbeatPhase, hits: sb.hits,
           songStart: g.start, songEnd: g.end, fps: fps, prevTrack: g.prevTrack,
           tracks: mode === 'broll' ? [] : perfTracks(),
           broll: mode === 'aroll' ? [] : br.clips,
           settings: {
             pace: mode === 'broll' ? (st.bars === 2 ? 'slow' : 'medium') : st.pace,
             brollShare: mode === 'mix' ? Math.max(0.3, $('rngShare').value / 100) : 0,
-            brollBars: st.bars, seed: st.seed + gi * 101, minShot: +$('rngMin').value, edgeGuard: 0
+            brollBars: st.bars, seed: st.seed + gi * 101, minShot: +$('rngMin').value, edgeGuard: 0, variation: $('rngGroove').value / 100
           }
         });
         r.segments.forEach(function (x) {
@@ -397,6 +403,7 @@
   $('selBin').onchange = update;
   $('rngShare').oninput = update;
   $('rngMin').oninput = update;
+  $('rngGroove').oninput = update;
   segButtons('pace', 'pace', String);
   segButtons('bars', 'bars', Number);
   window.addEventListener('resize', draw);

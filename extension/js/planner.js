@@ -58,7 +58,8 @@
    *   songStart, songEnd, fps,
    *   tracks: [{index, name, intervals:[[s,e]]}],
    *   broll:  [{id, name, inPoint, outPoint}]  (Sekunden, nach Conform),
-   *   settings: {pace, brollShare (0..1), brollBars, seed, minShot, edgeGuard}
+   *   hits:   [{t, type:'kick'|'snare', strength, off}] (optional, aus MVBeat)
+   *   settings: {pace, brollShare (0..1), brollBars, seed, minShot, edgeGuard, variation (0..1)}
    *   prevTrack: Spur vor songStart (wird für den ersten Schnitt vermieden; für Fill Gaps)
    * @returns {{segments: Array, stats: object}}
    */
@@ -112,16 +113,38 @@
       }
       i = next;
     }
-    var times = [songStart];
-    cuts.forEach(function (ci) {
-      var t = snap(beats[ci]);
-      if (t - times[times.length - 1] >= minShot) times.push(t);
+    // Groove: Schnitte nicht immer auf dem Raster, sondern mal auf Kick, mal auf Snare/Clap, mal aufs "und".
+    // Abschnittswechsel bleiben auf der Eins. Ohne Treffer (hits) oder variation=0 → reines Raster.
+    var hits = (p.hits || []).filter(function (h) { return h.t > songStart && h.t < songEnd; });
+    var variation = hits.length ? (S.variation == null ? 0.5 : S.variation) : 0;
+    var hitNear = function (t) {
+      for (var q = 0; q < hits.length; q++) if (Math.abs(hits[q].t - t) < 0.04) return hits[q];
+      return null;
+    };
+    var times = [songStart], types = [null], lastType = null;
+    cuts.forEach(function (ci, n) {
+      var nominal = beats[ci], t = nominal, h = hitNear(nominal), typ = h ? h.type : null;
+      var prevT = times[times.length - 1];
+      if (variation > 0 && !sectionStart[ci] && rand() < variation) {
+        var nextNom = n + 1 < cuts.length ? beats[cuts[n + 1]] : songEnd;
+        var lo = Math.max(prevT + minShot, ci > 0 ? beats[ci - 1] - 0.02 : songStart);   // bis zum Nachbar-Beat (z. B. Snare auf 2/4)
+        var hi = Math.min(nextNom - minShot, ci + 1 < beats.length ? beats[ci + 1] + 0.02 : songEnd);
+        var cand = hits.filter(function (x) { return x.t >= lo && x.t <= hi && Math.abs(x.t - nominal) > 0.03; });
+        if (cand.length) {
+          var w = cand.map(function (x) { return x.strength * (x.type !== lastType ? 2 : 0.7) * (x.off ? 0.5 : 1); });
+          var sum = w.reduce(function (a, v) { return a + v; }, 0), r = rand() * sum, pick = cand[0];
+          for (var q = 0; q < cand.length; q++) { r -= w[q]; if (r <= 0) { pick = cand[q]; break; } }
+          t = pick.t; typ = pick.type;
+        }
+      }
+      t = snap(t);
+      if (t - prevT >= minShot) { times.push(t); types.push(typ); if (typ) lastType = typ; }
     });
-    if (songEnd - times[times.length - 1] < minShot && times.length > 1) times.pop();
+    if (songEnd - times[times.length - 1] < minShot && times.length > 1) { times.pop(); types.pop(); }
     times.push(songEnd);
 
     var segs = [];
-    for (i = 0; i + 1 < times.length; i++) segs.push({ start: times[i], end: times[i + 1], type: 'perf' });
+    for (i = 0; i + 1 < times.length; i++) segs.push({ start: times[i], end: times[i + 1], type: 'perf', hit: types[i] });
     var beatAt = function (t) {
       var lo = 0, hi = beats.length - 1;
       while (lo < hi) { var m = (lo + hi + 1) >> 1; if (beats[m] <= t + 1e-3) lo = m; else hi = m - 1; }
@@ -183,7 +206,7 @@
           });
           pieces = np;
         });
-        pieces.forEach(function (pc) { out.push({ start: pc.start, end: pc.end, type: 'perf', energy: sg.energy }); });
+        pieces.forEach(function (pc) { out.push({ start: pc.start, end: pc.end, type: 'perf', energy: sg.energy, hit: pc.start === sg.start ? sg.hit : null }); });
       });
       windows.forEach(function (w) { out.push({ start: w.start, end: w.end, type: 'broll' }); });
       out.sort(function (x, y) { return x.start - y.start; });
@@ -251,8 +274,10 @@
       if (sg.track == null) sg.type = 'gap';
     });
 
-    var stats = { cuts: segs.length, broll: 0, brollSec: 0, perTrack: {} };
+    var stats = { cuts: segs.length, broll: 0, brollSec: 0, perTrack: {}, kick: 0, snare: 0 };
     segs.forEach(function (sg) {
+      if (sg.hit === 'kick') stats.kick++;
+      if (sg.hit === 'snare') stats.snare++;
       if (sg.type === 'broll') { stats.broll++; stats.brollSec += sg.end - sg.start; }
       if (sg.type === 'perf') stats.perTrack[sg.track] = (stats.perTrack[sg.track] || 0) + 1;
     });
