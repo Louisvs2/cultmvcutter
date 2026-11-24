@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>CULT MV Cutter – Anleitung</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root { --bg: #0b0b0b; --card: #161616; --line: #2a2a2a; --text: #ececec; --muted: #8d8d8d; --pink: #ff3d6e; --amber: #ffb03b; --green: #4fd18b; --blue: #4fb3ff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: Inter, sans-serif; font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; padding: 18mm 18mm 16mm; position: relative; overflow: hidden; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .foot { position: absolute; left: 18mm; right: 18mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+  .foot b { color: var(--pink); font-weight: 700; }
+  .kicker { font-size: 8pt; letter-spacing: .22em; text-transform: uppercase; color: var(--pink); font-weight: 700; margin-bottom: 4mm; }
+  h1 { font-family: "Inter Display", Inter, sans-serif; font-weight: 900; font-size: 54pt; line-height: .92; letter-spacing: -.03em; text-transform: uppercase; }
+  h2 { font-family: "Inter Display", Inter, sans-serif; font-weight: 800; font-size: 30pt; line-height: 1; letter-spacing: -.02em; text-transform: uppercase; margin-bottom: 7mm; }
+  h3 { font-weight: 700; font-size: 12pt; margin-bottom: 1.5mm; }
+  p { margin-bottom: 3mm; }
+  .muted { color: var(--muted); }
+  .pink { color: var(--pink); }
+  .lead { font-size: 13pt; line-height: 1.45; color: #cfcfcf; max-width: 140mm; }
+  code, .cmd { font-family: "JetBrains Mono", monospace; }
+  code { background: #1f1f1f; padding: .3mm 1.4mm; border-radius: 1mm; font-size: 9pt; }
+  .cmd { display: block; background: #000; border: 1px solid var(--line); border-left: 3px solid var(--pink); border-radius: 2mm; padding: 4mm 5mm; font-size: 9pt; line-height: 1.55; color: #fff; white-space: pre-wrap; word-break: break-all; margin: 2mm 0 4mm; }
+  .steps { display: grid; gap: 5mm; }
+  .step { display: grid; grid-template-columns: 12mm 1fr; gap: 4mm; align-items: start; }
+  .num { width: 12mm; height: 12mm; border-radius: 50%; background: var(--pink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13pt; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 3mm; padding: 5mm 6mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .tag { display: inline-block; font-size: 7.5pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: .6mm 2.2mm; border-radius: 5mm; background: #262626; color: var(--muted); margin-bottom: 3mm; }
+  .tip { border-left: 3px solid var(--amber); padding: 1mm 0 1mm 4mm; color: #e3d2b3; margin-top: 4mm; }
+  .tip b { color: var(--amber); }
+  ul.clean { list-style: none; }
+  ul.clean li { padding-left: 5mm; position: relative; margin-bottom: 1.6mm; }
+  ul.clean li::before { content: ""; position: absolute; left: 0; top: 2.2mm; width: 2mm; height: 2mm; background: var(--pink); border-radius: 50%; }
+
+  /* Cover */
+  .cover { padding: 0; }
+  .cover .wrap { position: absolute; inset: 0; padding: 22mm 18mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover h1 { font-size: 92pt; position: relative; z-index: 2; text-shadow: 0 0 8mm #0b0b0b; }
+  .cover .tagline, .cover .meta, .cover .kicker { position: relative; z-index: 2; }
+  .cover h1 span { color: var(--pink); display: block; }
+  .bars { position: absolute; right: -10mm; top: 30mm; width: 105mm; height: 105mm; display: flex; align-items: flex-end; gap: 2.2mm; opacity: .9; }
+  .bars i { flex: 1; border-radius: 1mm; }
+  .cover .tagline { font-size: 16pt; font-weight: 600; max-width: 120mm; line-height: 1.3; }
+  .cover .meta { display: flex; gap: 10mm; font-size: 8pt; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+  .cover .meta b { display: block; color: var(--text); font-size: 10pt; letter-spacing: 0; text-transform: none; font-weight: 600; margin-top: 1mm; }
+
+  /* Timeline-Diagramm */
+  .tl { background: #000; border: 1px solid var(--line); border-radius: 3mm; padding: 5mm; font-size: 8.5pt; }
+  .tl .row { display: grid; grid-template-columns: 16mm 1fr; align-items: center; gap: 3mm; margin-bottom: 2mm; }
+  .tl .lbl { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 8pt; }
+  .tl .clip { height: 8mm; border-radius: 1.2mm; display: flex; align-items: center; padding: 0 3mm; color: #111; font-weight: 700; font-size: 8pt; white-space: nowrap; overflow: hidden; }
+  .tl .song { background: repeating-linear-gradient(90deg, #2c6b4c 0 1.2mm, #3a8c63 1.2mm 2mm); color: #dfffee; }
+  .tl .cuts { display: flex; height: 8mm; gap: .7mm; }
+  .tl .cuts i { border-radius: 1mm; }
+
+  .shot { display: grid; grid-template-columns: 64mm 1fr; gap: 8mm; }
+  .shot img { width: 64mm; border-radius: 3mm; border: 1px solid var(--line); }
+  .callout { margin-bottom: 4.2mm; }
+  .callout h3 { display: flex; align-items: center; gap: 2.5mm; }
+  .callout h3 .dot { width: 6mm; height: 6mm; font-size: 8.5pt; border-radius: 50%; background: var(--pink); color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  td { padding: 2.6mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 700; width: 42mm; }
+  td.rec { color: var(--green); white-space: nowrap; width: 28mm; font-weight: 600; }
+  .faq h3 { font-size: 10.5pt; color: #fff; }
+  .faq p { color: #bdbdbd; }
+</style>
+</head>
+<body>
+
+<!-- ============ 1 COVER ============ -->
+<section class="page cover">
+  <div class="bars" id="bars"></div>
+  <div class="wrap">
+    <div class="kicker">Premiere Pro Panel · Anleitung</div>
+    <div>
+      <h1>CULT<span>MV</span>CUTTER</h1>
+      <p class="tagline" style="margin-top:10mm">Beat rein. Takes rein. Ein Klick&nbsp;– Rohschnitt fertig.</p>
+    </div>
+    <div class="meta">
+      <div>Version<b>0.1</b></div>
+      <div>Für<b>Premiere Pro 2022+</b></div>
+      <div>Läuft auf<b>Mac &amp; Windows</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 WAS IST DAS ============ -->
+<section class="page">
+  <div class="kicker">01 — Worum geht's</div>
+  <h2>Was das Tool<br>für dich macht</h2>
+  <p class="lead">Du hast deine Performance-Takes schon gesynct übereinander liegen. Der MV Cutter hört sich den Song an und schneidet dann zwischen den Takes, immer auf den Beat. Dazwischen setzt er deine B-Rolls in Slow-Mo. Du bekommst einen fertigen Rohschnitt und musst nur noch feinschleifen.</p>
+
+  <div class="grid2" style="margin-top:9mm">
+    <div class="card"><span class="tag">Vorher</span>
+      <div class="tl">
+        <div class="row"><span class="lbl">V3</span><div class="clip" style="background:#4fd18b">Take 3</div></div>
+        <div class="row"><span class="lbl">V2</span><div class="clip" style="background:#ffb03b">Take 2</div></div>
+        <div class="row"><span class="lbl">V1</span><div class="clip" style="background:#ff3d6e">Take 1</div></div>
+        <div class="row"><span class="lbl">A1</span><div class="clip song">♪ Song</div></div>
+      </div>
+      <p class="muted" style="margin-top:3mm;font-size:9pt">Alle Takes laufen komplett durch. Du müsstest jetzt hunderte Schnitte von Hand setzen.</p>
+    </div>
+    <div class="card"><span class="tag" style="background:var(--pink);color:#fff">Nachher</span>
+      <div class="tl">
+        <div class="row"><span class="lbl">V1</span><div class="cuts" id="after"></div></div>
+        <div class="row"><span class="lbl">A1</span><div class="clip song">♪ Song</div></div>
+      </div>
+      <p class="muted" style="margin-top:3mm;font-size:9pt">Schnitte auf Kick &amp; Snare, Takes wechseln, weiße Stücke = B-Roll in Slow-Mo.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:10mm">Das kann es</h3>
+  <ul class="clean">
+    <li><b>Beat erkennen</b>: Tempo, die Eins jedes Takts, Kick und Snare</li>
+    <li><b>Mit Gefühl schneiden</b>: ruhig in der Strophe, schnell in der Hook</li>
+    <li><b>B-Roll in echter Slow-Mo</b>: 50/60-fps-Clips werden automatisch verlangsamt</li>
+    <li><b>Original bleibt sicher</b>: Es entsteht immer eine neue Sequenz</li>
+    <li><b>Nachbessern</b>: Clips löschen, die dir nicht gefallen, und Lücken automatisch füllen lassen</li>
+  </ul>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>02</span></div>
+</section>
+
+<!-- ============ 3 INSTALLATION ============ -->
+<section class="page">
+  <div class="kicker">02 — Installation</div>
+  <h2>In 3 Minuten<br>startklar</h2>
+  <p class="lead" style="margin-bottom:8mm">Einmal machen, danach ist das Panel immer in Premiere da.</p>
+
+  <div class="steps">
+    <div class="step"><div class="num">1</div><div>
+      <h3>Premiere komplett schließen</h3>
+      <p class="muted">Wirklich beenden (Mac: Cmd + Q), nicht nur das Fenster zu.</p>
+    </div></div>
+    <div class="step"><div class="num">2</div><div>
+      <h3>ZIP in den Downloads-Ordner legen</h3>
+      <p class="muted">Die Datei <code>cultmvcutter.zip</code> muss direkt in <b>Downloads</b> liegen. Nicht umbenennen.</p>
+    </div></div>
+    <div class="step"><div class="num">3</div><div>
+      <h3>Installieren</h3>
+      <div class="grid2" style="gap:4mm">
+        <div class="card" style="padding:4mm 5mm"><span class="tag">Mac</span>
+          <p style="font-size:9pt">Programm <b>Terminal</b> öffnen (Cmd + Leertaste → „Terminal“), diese Zeile einfügen und Enter drücken:</p>
+          <span class="cmd">cd ~/Downloads &amp;&amp; rm -rf cultmvcutter &amp;&amp; unzip -o cultmvcutter.zip &amp;&amp; bash cultmvcutter/install/install-mac.sh</span>
+        </div>
+        <div class="card" style="padding:4mm 5mm"><span class="tag">Windows</span>
+          <p style="font-size:9pt">ZIP mit Rechtsklick → <b>Alle extrahieren</b> entpacken. Dann im Ordner <code>cultmvcutter\install</code> doppelklicken auf:</p>
+          <span class="cmd">install-win.cmd</span>
+          <p class="muted" style="font-size:8.5pt">Falls Windows warnt: „Weitere Informationen“ → „Trotzdem ausführen“.</p>
+        </div>
+      </div>
+    </div></div>
+    <div class="step"><div class="num">4</div><div>
+      <h3>Premiere starten und Panel öffnen</h3>
+      <p class="muted">Menü <b>Fenster → Erweiterungen → CULT MV Cutter</b>. Das Panel am besten neben die Timeline docken.</p>
+    </div></div>
+  </div>
+
+  <div class="tip"><b>Update?</b> Genau gleich: neue ZIP in Downloads (alte ersetzen), Premiere zu, Schritt 3 nochmal.</div>
+  <div class="tip"><b>Panel taucht nicht auf?</b> Computer einmal neu starten und Schritt 4 wiederholen. Premiere erlaubt manchmal erst nach einem Neustart Panels, die nicht von Adobe signiert sind.</div>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>03</span></div>
+</section>
+
+<!-- ============ 4 VORBEREITUNG ============ -->
+<section class="page">
+  <div class="kicker">03 — Vorbereitung</div>
+  <h2>So muss deine<br>Timeline aussehen</h2>
+  <p class="lead" style="margin-bottom:8mm">Das ist alles, was du vorher machen musst. Den Rest erledigt das Tool.</p>
+
+  <div class="tl" style="padding:6mm">
+    <div class="row"><span class="lbl">V4</span><div class="clip" style="background:#4fb3ff;width:96%">Take 4 · Close-up</div></div>
+    <div class="row"><span class="lbl">V3</span><div class="clip" style="background:#4fd18b;width:100%">Take 3 · Totale</div></div>
+    <div class="row"><span class="lbl">V2</span><div class="clip" style="background:#ffb03b;width:92%;margin-left:3%">Take 2 · Gimbal</div></div>
+    <div class="row"><span class="lbl">V1</span><div class="clip" style="background:#ff3d6e;width:100%">Take 1 · Halbnah</div></div>
+    <div class="row"><span class="lbl">A1</span><div class="clip song" style="width:100%">♪ Song (WAV oder MP3)</div></div>
+  </div>
+
+  <div class="steps" style="margin-top:9mm">
+    <div class="step"><div class="num">A</div><div>
+      <h3>Song auf eine Audiospur</h3>
+      <p class="muted">Am besten als <b>WAV oder MP3</b>. Ein Song aus einer Video-Datei (.mov) vorher als WAV exportieren.</p>
+    </div></div>
+    <div class="step"><div class="num">B</div><div>
+      <h3>Jeden Take auf eine eigene Spur, gesynct</h3>
+      <p class="muted">Take 1 auf V1, Take 2 auf V2 und so weiter. Syncen wie immer: alles markieren → Rechtsklick → <b>Synchronisieren</b> → Audio.</p>
+    </div></div>
+    <div class="step"><div class="num">C</div><div>
+      <h3>Alle B-Rolls in einen Bin</h3>
+      <p class="muted">Im Projektfenster einen Ordner anlegen, z. B. <b>B-Roll</b>. Unterordner sind okay. Setzt du in einem Clip In/Out-Punkte, nimmt das Tool nur diesen Teil.</p>
+    </div></div>
+  </div>
+
+  <div class="tip"><b>Für schöne Slow-Mo:</b> B-Roll in 50 oder 60 fps drehen (oder mehr). Bei einer 25-fps-Sequenz wird daraus automatisch echte Zeitlupe ohne Ruckeln.</div>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>04</span></div>
+</section>
+
+<!-- ============ 5 DAS PANEL ============ -->
+<section class="page">
+  <div class="kicker">04 — Schneiden</div>
+  <h2>Ein Durchgang,<br>fünf Klicks</h2>
+  <div class="shot">
+    <img src="img/panel.png" alt="Panel">
+    <div>
+      <div class="callout"><h3><span class="dot">1</span>Sequenz</h3>
+        <p class="muted">Sync-Sequenz in der Timeline öffnen → oben <b>↻ Sequenz</b>. Das Tool findet Song und Take-Spuren selbst. Farbige Spuren werden benutzt; antippen schaltet eine Spur an oder aus.</p></div>
+      <div class="callout"><h3><span class="dot">2</span>Beat analysieren</h3>
+        <p class="muted">Ein Klick, ein paar Sekunden. Dann steht da das Tempo (BPM). Wirkt das Tempo doppelt oder halb so schnell wie gefühlt? <b>½×</b> oder <b>2×</b> drücken.</p></div>
+      <div class="callout"><h3><span class="dot">3</span>B-Roll</h3>
+        <p class="muted">Deinen B-Roll-Bin auswählen. Haken bei <b>Slow-Mo</b> drin lassen.</p></div>
+      <div class="callout"><h3><span class="dot">4</span>Stil</h3>
+        <p class="muted">Wie schnell geschnitten wird, wie viel B-Roll, wie viel Groove. Die Leiste unten zeigt sofort das Ergebnis. Jede Farbe ist ein Take, weiß ist B-Roll.</p></div>
+      <div class="callout"><h3><span class="dot">⚄</span>Neu würfeln</h3>
+        <p class="muted">Gleiche Einstellungen, andere Variante. So oft du willst.</p></div>
+      <div class="callout"><h3><span class="dot">⚡</span>Generieren</h3>
+        <p class="muted">Es entsteht eine neue Sequenz <b>„… – MV Cut 01“</b>. Deine Sync-Sequenz bleibt unverändert. Nochmal generieren ergibt Cut 02, 03 …</p></div>
+    </div>
+  </div>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>05</span></div>
+</section>
+
+<!-- ============ 6 NACHBEARBEITEN ============ -->
+<section class="page">
+  <div class="kicker">05 — Nachbessern</div>
+  <h2>Gefällt nicht?<br>Raus damit.</h2>
+  <p class="lead" style="margin-bottom:8mm">Du musst nicht alles neu generieren. Schmeiß einzelne Shots raus und lass die Lücken neu füllen.</p>
+
+  <div class="steps">
+    <div class="step"><div class="num">1</div><div>
+      <h3>Generierten Schnitt öffnen</h3>
+      <p class="muted">„… – MV Cut 01“ in der Timeline öffnen und im Panel <b>↻ Sequenz</b> klicken. Das Tool weiß, zu welcher Sync-Sequenz der Schnitt gehört.</p>
+    </div></div>
+    <div class="step"><div class="num">2</div><div>
+      <h3>⇊ Alles auf eine Spur <span class="muted" style="font-weight:400">(optional)</span></h3>
+      <p class="muted">Legt alle Clips auf die unterste Spur. Dann siehst du den Schnitt als eine Reihe und kannst bequem markieren und löschen.</p>
+    </div></div>
+    <div class="step"><div class="num">3</div><div>
+      <h3>Clips löschen, die dir nicht gefallen</h3>
+      <p class="muted">Clip anklicken → <b>Entf</b>. Nur löschen, <b>nicht</b> mit Lücke schließen (kein Ripple). Die Lücke muss bleiben.</p>
+    </div></div>
+    <div class="step"><div class="num">4</div><div>
+      <h3>Auswählen und 🩹 Fill Gaps</h3>
+      <div class="grid2" style="grid-template-columns:1fr 1fr 1fr;gap:3mm;margin-top:2mm">
+        <div class="card" style="padding:3.5mm 4mm"><b>Sync A-Roll</b><p class="muted" style="font-size:9pt;margin:1mm 0 0">Andere Takes, lippensynchron.</p></div>
+        <div class="card" style="padding:3.5mm 4mm"><b>B-Roll</b><p class="muted" style="font-size:9pt;margin:1mm 0 0">Slow-Mo aus deinem Bin.</p></div>
+        <div class="card" style="padding:3.5mm 4mm"><b>Mix</b><p class="muted" style="font-size:9pt;margin:1mm 0 0">Beides gemischt.</p></div>
+      </div>
+      <p class="muted" style="margin-top:3mm">Die Lücken werden auf den Beat geschnitten, genauso wie beim Generieren. Gefällt's nicht? <b>Cmd/Strg + Z</b>, 🎲 würfeln, nochmal.</p>
+    </div></div>
+  </div>
+
+  <div class="tip"><b>Achtung beim „Auf eine Spur“:</b> Effekte, die direkt auf einzelnen Clips liegen, gehen dabei verloren. Color Grading also erst danach machen oder auf eine Einstellungsebene legen.</div>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>06</span></div>
+</section>
+
+<!-- ============ 7 EINSTELLUNGEN + FAQ ============ -->
+<section class="page">
+  <div class="kicker">06 — Spickzettel</div>
+  <h2>Alle Regler<br>auf einen Blick</h2>
+  <table>
+    <tr><td>Schnitt-Tempo</td><td><b>Auto</b> folgt dem Song: ruhige Parts alle 1–2 Takte, Hook alle 2 Beats. Ruhig / Mittel / Schnell erzwingen ein festes Tempo.</td><td class="rec">Auto</td></tr>
+    <tr><td>B-Roll-Anteil</td><td>Wie viel Prozent des Videos B-Roll ist. Kommt bevorzugt in ruhigeren Parts, nie zwei direkt hintereinander.</td><td class="rec">15–25 %</td></tr>
+    <tr><td>Groove-Variation</td><td>0 % = Schnitt immer auf dem Raster (meist die Eins). Höher = Schnitte springen mal auf Kick, mal auf Snare/Clap, mal aufs „und“.</td><td class="rec">40–60 %</td></tr>
+    <tr><td>B-Roll-Länge</td><td>Wie lange ein B-Roll-Shot steht: 1 oder 2 Takte.</td><td class="rec">1 Takt</td></tr>
+    <tr><td>Slow-Mo</td><td>Clips mit 50/60 fps werden in der Sequenz zur echten Zeitlupe.</td><td class="rec">An</td></tr>
+    <tr><td>Kamera-Ton entfernen</td><td><span class="muted">(unter „Mehr“)</span> Nur der Song bleibt im Schnitt.</td><td class="rec">An</td></tr>
+    <tr><td>Takt-Marker</td><td><span class="muted">(unter „Mehr“)</span> Setzt auf jede Eins einen Marker. Hilft beim Feinschnitt.</td><td class="rec">An</td></tr>
+    <tr><td>Kürzester Schnitt</td><td><span class="muted">(unter „Mehr“)</span> Kein Shot wird kürzer als dieser Wert.</td><td class="rec">0,4 s</td></tr>
+  </table>
+
+  <div class="faq" style="margin-top:9mm">
+    <h3>Unter „Beat analysieren“ steht ein Fehler?</h3>
+    <p>Meist ist der Song eine Video-Datei. Exportiere ihn als WAV, leg ihn in die Sequenz und klick <b>↻ Sequenz</b>.</p>
+    <h3>Meine B-Rolls sind plötzlich überall langsam?</h3>
+    <p>Gewollt: Slow-Mo gilt für den Clip im ganzen Projekt. Zurück geht's per Rechtsklick auf den Clip → Ändern → Footage interpretieren → „Framerate aus Datei verwenden“.</p>
+    <h3>Der Schnitt fühlt sich zu hektisch an?</h3>
+    <p>Schnitt-Tempo auf <b>Mittel</b>, Groove-Variation runter oder den kürzesten Schnitt auf 0,6 s stellen. Mit 🎲 neu würfeln.</p>
+  </div>
+  <div class="foot"><span><b>CULT</b> MV CUTTER</span><span>07</span></div>
+</section>
+
+<script>
+  // Cover-Balken (Waveform-Look) + "Nachher"-Leiste – deterministisch
+  (function () {
+    var seed = 7, r = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var bars = document.getElementById('bars');
+    for (var i = 0; i < 34; i++) {
+      var el = document.createElement('i'), h = 18 + Math.abs(Math.sin(i * .45)) * 62 + r() * 20;
+      el.style.height = h + '%';
+      el.style.background = i % 9 === 4 ? '#fff' : (i % 5 === 0 ? '#ffb03b' : '#ff3d6e');
+      el.style.opacity = .25 + (h / 100) * .75;
+      bars.appendChild(el);
+    }
+    var cols = ['#ff3d6e', '#ffb03b', '#4fd18b'], after = document.getElementById('after'), prev = -1;
+    [3, 2, 4, 2, 6, 2, 2, 3, 1, 2, 4, 3, 2, 2].forEach(function (w, i) {
+      var el = document.createElement('i'), c;
+      if (i === 4 || i === 10) c = '#f2f2f2';
+      else { do { c = Math.floor(r() * 3); } while (c === prev); prev = c; c = cols[c]; }
+      el.style.flex = w; el.style.background = c;
+      after.appendChild(el);
+    });
+  })();
+</script>
+</body>
+</html>

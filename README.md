@@ -4,6 +4,8 @@ Premiere-Pro-Panel für Musikvideos: **Beat analysieren → Generieren**. Das Pa
 
 ![Panel](docs/panel-demo.png)
 
+📄 **Anleitung als PDF (Installation + Bedienung):** [`docs/CULT-MV-Cutter-Anleitung.pdf`](docs/CULT-MV-Cutter-Anleitung.pdf)
+
 ## So funktioniert's
 
 1. **Sync-Sequenz vorbereiten** (wie gewohnt)
